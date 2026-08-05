@@ -9,6 +9,51 @@ interface DashboardOverviewProps {
   currentUser: string;
 }
 
+// --- Time scope (Monthly vs Overall view) -----------------------------------
+type TimeMode = 'all' | 'month';
+const monthKey = (d: Date) => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+const taskDate = (t: Task) => new Date(t.due_time || t.created_at);
+const scopeByTime = (list: Task[], mode: TimeMode, month: string): Task[] =>
+  mode === 'all' ? list : list.filter((t) => monthKey(taskDate(t)) === month);
+
+const segBtnStyle = (active: boolean): React.CSSProperties => ({
+  padding: '6px 12px',
+  fontSize: '0.8rem',
+  cursor: 'pointer',
+  border: '1px solid var(--color-border)',
+  background: active ? 'var(--color-gold)' : 'transparent',
+  color: active ? '#1a1a1a' : 'var(--text-secondary)',
+  borderRadius: '6px',
+  fontWeight: active ? 700 : 500,
+});
+
+const TimeScopeFilter: React.FC<{
+  mode: TimeMode;
+  month: string;
+  onMode: (m: TimeMode) => void;
+  onMonth: (m: string) => void;
+}> = ({ mode, month, onMode, onMonth }) => (
+  <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+    <div style={{ display: 'flex', gap: '4px' }}>
+      <button type="button" style={segBtnStyle(mode === 'month')} onClick={() => onMode('month')}>
+        This Month
+      </button>
+      <button type="button" style={segBtnStyle(mode === 'all')} onClick={() => onMode('all')}>
+        Overall
+      </button>
+    </div>
+    {mode === 'month' && (
+      <input
+        type="month"
+        className="custom-select"
+        style={{ width: 'auto', padding: '6px' }}
+        value={month}
+        onChange={(e) => onMonth(e.target.value)}
+      />
+    )}
+  </div>
+);
+
 const EmployeeDashboard: React.FC<DashboardOverviewProps> = ({
   tasks,
   logs,
@@ -18,12 +63,17 @@ const EmployeeDashboard: React.FC<DashboardOverviewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState<string>('All');
   const [logDateFilter, setLogDateFilter] = useState<string>('');
+  const [timeMode, setTimeMode] = useState<TimeMode>('month');
+  const [month, setMonth] = useState<string>(() => monthKey(new Date()));
 
   // Filter tasks based on assignee filter (Owner can see all, others see their own unless they are dispatcher/Shahadat)
   const isManager = currentUser === 'Manager';
   const isDispatcher = currentUser === 'Shahadat';
 
-  const visibleTasks = tasks.filter((t) => {
+  // Scope everything to the chosen time window (This Month / Overall) first.
+  const scopedTasks = scopeByTime(tasks, timeMode, month);
+
+  const visibleTasks = scopedTasks.filter((t) => {
     if (assigneeFilter !== 'All') return t.assignee === assigneeFilter;
     if (isManager || isDispatcher) return true;
     return t.assignee === currentUser; // Fallback, though actually they can see all in this app anyway
@@ -31,6 +81,7 @@ const EmployeeDashboard: React.FC<DashboardOverviewProps> = ({
 
   const visibleLogs = logs.filter((l) => {
     if (assigneeFilter !== 'All' && l.user_name !== assigneeFilter) return false;
+    if (timeMode === 'month' && monthKey(new Date(l.created_at)) !== month) return false;
     if (logDateFilter) {
       const logDate = new Date(l.created_at);
       const pad = (n: number) => n.toString().padStart(2, '0');
@@ -96,24 +147,27 @@ const EmployeeDashboard: React.FC<DashboardOverviewProps> = ({
 
   return (
     <div>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: '24px' }}>
+      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: '12px', flexWrap: 'wrap', marginBottom: '24px' }}>
         <h2 style={{ fontSize: '1.25rem', fontWeight: 600 }}>System Overview</h2>
-        {isManager && (
-          <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Filter by Executive:</span>
-            <select 
-              className="custom-select" 
-              style={{ width: 'auto', minWidth: '150px' }}
-              value={assigneeFilter}
-              onChange={(e) => setAssigneeFilter(e.target.value)}
-            >
-              <option value="All">All Staff</option>
-              <option value="Shahadat">Shahadat</option>
-              <option value="Ratul">Ratul</option>
-              <option value="Shifat">Shifat</option>
-            </select>
-          </div>
-        )}
+        <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+          <TimeScopeFilter mode={timeMode} month={month} onMode={setTimeMode} onMonth={setMonth} />
+          {isManager && (
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+              <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Filter by Executive:</span>
+              <select
+                className="custom-select"
+                style={{ width: 'auto', minWidth: '150px' }}
+                value={assigneeFilter}
+                onChange={(e) => setAssigneeFilter(e.target.value)}
+              >
+                <option value="All">All Staff</option>
+                <option value="Shahadat">Shahadat</option>
+                <option value="Ratul">Ratul</option>
+                <option value="Shifat">Shifat</option>
+              </select>
+            </div>
+          )}
+        </div>
       </div>
 
       {/* Metrics Row - Clickable Shifat Style */}
@@ -329,8 +383,8 @@ const EmployeeDashboard: React.FC<DashboardOverviewProps> = ({
                             <span className="timeline-assignee">{t.assignee}</span>
                           </div>
                         </div>
-                        <div className={`status-badge status-${t.status}`}>
-                          {t.status.replace('_', ' ')}
+                        <div className={`status-badge status-${t.status || 'pending'}`}>
+                          {(t.status || 'pending').replace('_', ' ')}
                         </div>
                       </div>
                     ))}
@@ -352,8 +406,13 @@ const COLORS = ['#2e8b57', '#4682b4', '#d4af37', '#ba55d3'];
 const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser }) => {
   const [assigneeFilter, setAssigneeFilter] = useState<string>('All');
   const [logDateFilter, setLogDateFilter] = useState<string>('');
+  const [timeMode, setTimeMode] = useState<TimeMode>('month');
+  const [month, setMonth] = useState<string>(() => monthKey(new Date()));
 
-  const visibleTasks = tasks.filter((t) => {
+  // Scope all metrics, charts and tables to the chosen time window.
+  const scopedTasks = scopeByTime(tasks, timeMode, month);
+
+  const visibleTasks = scopedTasks.filter((t) => {
     if (assigneeFilter !== 'All') return t.assignee === assigneeFilter;
     return true;
   });
@@ -367,7 +426,7 @@ const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser
   
   // Data for individual pie charts
   const getEmployeeData = (name: string) => {
-    const empTasks = tasks.filter(t => t.assignee === name);
+    const empTasks = scopedTasks.filter(t => t.assignee === name);
     return [
       { name: 'Completed', value: empTasks.filter(t => t.status === 'completed').length },
       { name: 'In Progress', value: empTasks.filter(t => t.status === 'in_progress').length },
@@ -379,7 +438,7 @@ const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser
   // Data for the Big Graph (Last 14 days of task creation/due)
   const getBigGraphData = () => {
     const dataMap: Record<string, { date: string, [key: string]: string | number }> = {};
-    tasks.forEach(t => {
+    scopedTasks.forEach(t => {
       const dateObj = t.due_time ? new Date(t.due_time) : new Date(t.created_at);
       const pad = (n: number) => n.toString().padStart(2, '0');
       const dateStr = `${dateObj.getFullYear()}-${pad(dateObj.getMonth() + 1)}-${pad(dateObj.getDate())}`;
@@ -394,7 +453,7 @@ const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser
   const bigGraphData = getBigGraphData();
 
   // Audit Logs Data Table
-  let filteredTasks = tasks.filter(t => assigneeFilter === 'All' || t.assignee === assigneeFilter);
+  let filteredTasks = scopedTasks.filter(t => assigneeFilter === 'All' || t.assignee === assigneeFilter);
   
   if (logDateFilter) {
     filteredTasks = filteredTasks.filter(t => {
@@ -416,14 +475,17 @@ const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser
 
   return (
     <div style={{ display: 'flex', flexDirection: 'column', gap: '24px' }}>
-      <div className="card-header-box" style={{ justifyContent: 'space-between', marginBottom: 0 }}>
+      <div className="card-header-box" style={{ justifyContent: 'space-between', gap: '12px', flexWrap: 'wrap', marginBottom: 0 }}>
          <h2 style={{ color: 'var(--text-primary)', margin: 0, fontSize: '1.25rem', fontWeight: 600 }}>System Overview</h2>
-         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
-            <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Filter by Executive:</span>
-            <select className="custom-select" value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)}>
-                <option value="All">All Employees</option>
-                {employees.map(e => <option key={e} value={e}>{e}</option>)}
-            </select>
+         <div style={{ display: 'flex', alignItems: 'center', gap: '16px', flexWrap: 'wrap' }}>
+            <TimeScopeFilter mode={timeMode} month={month} onMode={setTimeMode} onMonth={setMonth} />
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+               <span style={{ fontSize: '0.85rem', color: 'var(--text-muted)' }}>Filter by Executive:</span>
+               <select className="custom-select" value={assigneeFilter} onChange={(e) => setAssigneeFilter(e.target.value)}>
+                   <option value="All">All Employees</option>
+                   {employees.map(e => <option key={e} value={e}>{e}</option>)}
+               </select>
+            </div>
          </div>
       </div>
 
