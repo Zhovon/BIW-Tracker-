@@ -15,7 +15,6 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
   currentUser,
   onAddTask,
   onUpdateTask,
-  onDeleteTask,
 }) => {
   const [isMounted, setIsMounted] = useState(false);
   useEffect(() => {
@@ -90,14 +89,6 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
     }
     setIsOpen(false);
     resetForm();
-  };
-
-  const handleDelete = async (id: string) => {
-    if (confirm('Are you sure you want to delete this task?')) {
-      await onDeleteTask(id);
-      setIsOpen(false);
-      resetForm();
-    }
   };
 
   const handleDragEnd = async (result: DropResult) => {
@@ -443,16 +434,9 @@ export const TaskBoard: React.FC<TaskBoardProps> = ({
               </div>
 
               <div className="modal-actions">
-                {editingTask && currentUser !== 'Manager' && (
-                  <button
-                    type="button"
-                    className="btn-danger"
-                    style={{ marginRight: 'auto' }}
-                    onClick={() => handleDelete(editingTask.id)}
-                  >
-                    Delete Task
-                  </button>
-                )}
+                {/* Delete is disabled in the app: the database denies deletes from
+                    the public key, so removals are done by an owner from the
+                    Supabase dashboard. Prevents accidental/malicious wipeouts. */}
                 <button type="button" className="btn-secondary" onClick={() => setIsOpen(false)}>
                   Cancel
                 </button>
