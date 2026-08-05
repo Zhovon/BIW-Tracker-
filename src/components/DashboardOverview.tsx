@@ -63,7 +63,7 @@ const EmployeeDashboard: React.FC<DashboardOverviewProps> = ({
   const [statusFilter, setStatusFilter] = useState<string | null>(null);
   const [assigneeFilter, setAssigneeFilter] = useState<string>('All');
   const [logDateFilter, setLogDateFilter] = useState<string>('');
-  const [timeMode, setTimeMode] = useState<TimeMode>('month');
+  const [timeMode, setTimeMode] = useState<TimeMode>('all');
   const [month, setMonth] = useState<string>(() => monthKey(new Date()));
 
   // Filter tasks based on assignee filter (Owner can see all, others see their own unless they are dispatcher/Shahadat)
@@ -406,7 +406,7 @@ const COLORS = ['#2e8b57', '#4682b4', '#d4af37', '#ba55d3'];
 const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, logs, currentUser }) => {
   const [assigneeFilter, setAssigneeFilter] = useState<string>('All');
   const [logDateFilter, setLogDateFilter] = useState<string>('');
-  const [timeMode, setTimeMode] = useState<TimeMode>('month');
+  const [timeMode, setTimeMode] = useState<TimeMode>('all');
   const [month, setMonth] = useState<string>(() => monthKey(new Date()));
 
   // Scope all metrics, charts and tables to the chosen time window.
