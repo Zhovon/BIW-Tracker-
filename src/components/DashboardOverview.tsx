@@ -403,7 +403,7 @@ const EmployeeDashboard: React.FC<DashboardOverviewProps> = ({
 
 const COLORS = ['#2e8b57', '#4682b4', '#d4af37', '#ba55d3'];
 
-const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser }) => {
+const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, logs, currentUser }) => {
   const [assigneeFilter, setAssigneeFilter] = useState<string>('All');
   const [logDateFilter, setLogDateFilter] = useState<string>('');
   const [timeMode, setTimeMode] = useState<TimeMode>('month');
@@ -411,6 +411,14 @@ const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser
 
   // Scope all metrics, charts and tables to the chosen time window.
   const scopedTasks = scopeByTime(tasks, timeMode, month);
+
+  // Real creator of each task = user_name on its 'create' activity log.
+  const creatorByTask: Record<string, string> = {};
+  logs.forEach((l) => {
+    if (l.action === 'create' && l.task_id && !creatorByTask[l.task_id]) {
+      creatorByTask[l.task_id] = l.user_name;
+    }
+  });
 
   const visibleTasks = scopedTasks.filter((t) => {
     if (assigneeFilter !== 'All') return t.assignee === assigneeFilter;
@@ -613,7 +621,7 @@ const ManagerDashboard: React.FC<DashboardOverviewProps> = ({ tasks, currentUser
                   <tr key={t.id} style={{ borderBottom: '1px solid var(--bg-main)' }}>
                     <td style={{ padding: '12px', color: 'var(--text-primary)' }}>{t.title}</td>
                     <td style={{ padding: '12px', color: 'var(--text-primary)' }}>{t.assignee}</td>
-                    <td style={{ padding: '12px', color: 'var(--text-muted)' }}>Shahadat</td>
+                    <td style={{ padding: '12px', color: 'var(--text-muted)' }}>{creatorByTask[t.id] || '—'}</td>
                     <td style={{ padding: '12px' }}>
                       <span style={{ backgroundColor: `${statusColor}22`, color: statusColor, padding: '4px 8px', borderRadius: '12px', fontSize: '0.8rem' }}>
                         {statusText}
