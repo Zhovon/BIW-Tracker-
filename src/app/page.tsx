@@ -379,9 +379,16 @@ export default function Home() {
   }, []);
 
   // CRUD operation triggers (Sandbox / DB aware)
-  const handleAddTask = async (taskData: Omit<Task, 'id' | 'created_at' | 'updated_at'>) => {
+  const handleAddTask = async (rawTaskData: Omit<Task, 'id' | 'created_at' | 'updated_at'>) => {
+    // Default undated tasks to "now" so every task has a date and stays
+    // countable across the dashboard and scheduler (prevents a null-due_time
+    // backlog from building up again).
+    const taskData = {
+      ...rawTaskData,
+      due_time: rawTaskData.due_time || new Date().toISOString(),
+    };
     const logDetails = `Added task "${taskData.title}" and assigned to ${taskData.assignee}`;
-    
+
     if (isSandbox) {
       const newTask: Task = {
         ...taskData,
