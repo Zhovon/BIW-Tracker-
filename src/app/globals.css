@@ -583,6 +583,7 @@ h1, h2, h3, h4, h5, h6 {
 .hour-content {
   padding: 8px 16px;
   display: flex;
+  flex-wrap: wrap;
   gap: 8px;
 }
 
